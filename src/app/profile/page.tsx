@@ -1,50 +1,72 @@
-import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { BicepsFlexed, Ruler, User, Weight } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import { authClient } from "@/app/_lib/auth-client";
 import { BottomNav } from "@/app/_components/bottom-nav";
+import { BrandWordmark } from "@/app/_components/brand-wordmark";
+import { StatCard } from "@/app/_components/stat-card";
+import { requireOnboardedUser } from "@/app/_lib/require-onboarded-user";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-async function UserData() {
-  const session = await authClient.getSession();
-  const user = session?.data?.user;
+import { SignOutButton } from "./_components/sign-out-button";
 
-  if (!user) {
-    redirect("/auth");
-  }
+const getInitials = (name: string) =>
+  name
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+
+const ProfilePage = async () => {
+  const { user, trainData } = await requireOnboardedUser();
+  const weightInKilograms = (trainData.weightInGrams / 1000).toLocaleString(
+    "pt-BR",
+    { maximumFractionDigits: 1 },
+  );
+  const bodyFatPercentage = Math.round(trainData.bodyFatPercentage * 100);
 
   return (
-    <div className="mx-auto max-w-md space-y-4 px-4 pb-24 pt-8">
-      <div className="flex flex-col items-center gap-3">
-        <img
-          src={user.image || ""}
-          alt={user.name || "Perfil"}
-          className="h-20 w-20 rounded-full object-cover"
-        />
-        <h1 className="text-2xl font-bold">{user.name || user.email}</h1>
-        <p className="text-muted-foreground">{user.email}</p>
-      </div>
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col pb-32">
+      <header className="flex h-14 items-center p-5">
+        <BrandWordmark />
+      </header>
 
-      <form
-        action={async () => {
-          await authClient.signOut();
-          redirect("/auth");
-        }}
-      >
-        <Button type="submit" variant="destructive">
-          <LogOut className="h-4 w-4" />
-          Sair da conta
-        </Button>
-      </form>
-    </div>
-  );
-}
+      <section className="flex flex-col items-center gap-5 p-5">
+        <div className="flex w-full items-center gap-3">
+          <Avatar className="size-[52px]">
+            {user.image && <AvatarImage src={user.image} alt={user.name} />}
+            <AvatarFallback className="bg-primary-subtle font-semibold text-primary">
+              {getInitials(user.name)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex flex-col gap-1.5">
+            <p className="text-lg leading-[1.05] font-semibold">{user.name}</p>
+            <p className="text-sm leading-[1.15] text-foreground/70">
+              {user.email}
+            </p>
+          </div>
+        </div>
 
-export default function ProfilePage() {
-  return (
-    <Suspense fallback={null}>
-      <UserData />
-    </Suspense>
+        <div className="grid w-full grid-cols-2 gap-3">
+          <StatCard icon={Weight} value={weightInKilograms} label="KG" />
+          <StatCard
+            icon={Ruler}
+            value={trainData.heightInCentimeters.toString()}
+            label="CM"
+          />
+          <StatCard
+            icon={BicepsFlexed}
+            value={`${bodyFatPercentage}%`}
+            label="GC"
+          />
+          <StatCard icon={User} value={trainData.age.toString()} label="ANOS" />
+        </div>
+
+        <SignOutButton />
+      </section>
+
+      <BottomNav activeItem="profile" />
+    </main>
   );
-}
+};
+
+export default ProfilePage;
