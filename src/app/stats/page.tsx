@@ -1,54 +1,124 @@
-import { headers } from "next/headers";
-import { Suspense } from "react";
-import { connection } from "next/server";
 import dayjs from "dayjs";
+import { CircleCheck, CirclePercent, Hourglass } from "lucide-react";
+import Image from "next/image";
 
+import { BottomNav } from "@/app/_components/bottom-nav";
+import { BrandWordmark } from "@/app/_components/brand-wordmark";
+import { ConsistencyHeatmap } from "@/app/_components/consistency-heatmap";
+import { StatCard } from "@/app/_components/stat-card";
 import { getStats } from "@/app/_lib/api/fetch-generated";
+import { formatTotalDuration } from "@/app/_lib/format-duration";
+import { requireOnboardedUser } from "@/app/_lib/require-onboarded-user";
+import { cn } from "@/lib/utils";
 
-async function StatsData() {
-  await connection();
-  const stats = await getStats(
-    { from: dayjs().subtract(3, "month").format("YYYY-MM-DD"), to: dayjs().format("YYYY-MM-DD") },
-    { headers: await headers() },
-  );
+const STATS_MONTHS_COUNT = 3;
 
-  if (stats.status !== 200) {
-    return <p>Erro ao carregar estatísticas</p>;
+const StatsPage = async () => {
+  await requireOnboardedUser();
+  const today = dayjs();
+  const from = today.subtract(STATS_MONTHS_COUNT - 1, "month").startOf("month");
+  const to = today.endOf("month");
+  const statsResponse = await getStats({
+    from: from.format("YYYY-MM-DD"),
+    to: today.format("YYYY-MM-DD"),
+  });
+
+  if (statsResponse.status !== 200) {
+    return (
+      <main className="mx-auto w-full max-w-md p-5">
+        <p className="text-sm text-destructive">
+          Não foi possível carregar suas estatísticas.
+        </p>
+      </main>
+    );
   }
 
-  const { workoutStreak, consistencyByDay, completedWorkoutsCount, conclusionRate, totalTimeInSeconds } = stats.data;
+  const {
+    workoutStreak,
+    consistencyByDay,
+    completedWorkoutsCount,
+    conclusionRate,
+    totalTimeInSeconds,
+  } = statsResponse.data;
+  const hasStreak = workoutStreak > 0;
 
   return (
-    <>
-      <h1 className="text-2xl font-bold">Estatísticas</h1>
-      <p className={`text-lg font-semibold ${workoutStreak > 0 ? "text-destructive" : "text-muted-foreground"}`}>
-        Sequência: {workoutStreak} dias
-      </p>
-      <p className="text-muted-foreground">Treinos concluídos: {completedWorkoutsCount}</p>
-      <p className="text-muted-foreground">Taxa de conclusão: {Math.round(conclusionRate * 100)}%</p>
-      <p className="text-muted-foreground">Tempo total: {Math.round(totalTimeInSeconds / 60)} min</p>
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col pb-32">
+      <header className="flex h-14 items-center p-5">
+        <BrandWordmark />
+      </header>
 
-      <section aria-label="Consistência" className="w-full overflow-x-auto">
-        <div className="flex gap-1" title="Últimos 90 dias">
-          {Array.from({ length: 90 }, (_, i) => dayjs().subtract(i, "day").format("YYYY-MM-DD")).map((date) => {
-            const data = consistencyByDay[date];
-            const completed = data?.workoutDayCompleted === true;
-            const started = data?.workoutDayStarted === true;
-            const color = completed ? "bg-primary" : started ? "bg-primary/40" : "bg-muted";
-            return <div key={date} className={`h-8 w-8 shrink-0 rounded ${color}`} title={date} />;
-          })}
+      <section className="px-5">
+        <div className="relative flex flex-col items-center justify-center gap-3 overflow-hidden rounded-xl px-5 py-10 text-background">
+          <Image
+            src={
+              hasStreak
+                ? "/stats-banner-active.png"
+                : "/stats-banner-inactive.png"
+            }
+            alt=""
+            fill
+            priority
+            sizes="(max-width: 448px) 100vw, 448px"
+            className="object-cover"
+          />
+          <div className="relative rounded-full border border-background/12 bg-background/12 p-3 backdrop-blur-xs">
+            <Image
+              src={
+                hasStreak
+                  ? "/stats-flame-active.svg"
+                  : "/stats-flame-inactive.svg"
+              }
+              alt=""
+              width={32}
+              height={32}
+            />
+          </div>
+          <div className="relative flex flex-col items-center gap-1">
+            <p
+              className={cn(
+                "text-5xl leading-[0.95] font-semibold",
+                !hasStreak && "text-background/80",
+              )}
+            >
+              {workoutStreak} {workoutStreak === 1 ? "dia" : "dias"}
+            </p>
+            <p className="text-base leading-[1.15] opacity-60">
+              Sequência Atual
+            </p>
+          </div>
         </div>
       </section>
-    </>
-  );
-}
 
-export default async function StatsPage() {
-  return (
-    <main className="mx-auto max-w-3xl space-y-4 px-4 pb-24 pt-8">
-      <Suspense fallback={null}>
-        <StatsData />
-      </Suspense>
+      <section className="flex flex-col gap-3 p-5">
+        <h2 className="text-lg leading-[1.4] font-semibold">Consistência</h2>
+        <ConsistencyHeatmap
+          consistencyByDay={consistencyByDay}
+          from={from}
+          to={to}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <StatCard
+            icon={CircleCheck}
+            value={completedWorkoutsCount.toString()}
+            label="Treinos Feitos"
+          />
+          <StatCard
+            icon={CirclePercent}
+            value={`${Math.round(conclusionRate * 100)}%`}
+            label="Taxa de conclusão"
+          />
+        </div>
+        <StatCard
+          icon={Hourglass}
+          value={formatTotalDuration(totalTimeInSeconds)}
+          label="Tempo Total"
+        />
+      </section>
+
+      <BottomNav activeItem="stats" />
     </main>
   );
-}
+};
+
+export default StatsPage;
