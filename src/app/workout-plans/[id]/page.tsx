@@ -1,46 +1,81 @@
-import { headers } from "next/headers";
-import { connection } from "next/server";
-import { Suspense } from "react";
+import { Goal } from "lucide-react";
+import Image from "next/image";
+import { notFound } from "next/navigation";
 
-import { getWorkoutPlan } from "@/app/_lib/api/fetch-generated";
+import { BottomNav } from "@/app/_components/bottom-nav";
+import { BrandWordmark } from "@/app/_components/brand-wordmark";
 import { WorkoutDayCard } from "@/app/_components/workout-day-card";
+import { getWorkoutPlan } from "@/app/_lib/api/fetch-generated";
+import { requireOnboardedUser } from "@/app/_lib/require-onboarded-user";
+import { WEEK_DAY_ORDER } from "@/app/_lib/week-days";
+import { Badge } from "@/components/ui/badge";
 
-async function PlanData({ params }: { params: Promise<{ id: string }> }) {
-  const { id: planId } = await params;
-  await connection();
-  const plan = await getWorkoutPlan(planId, { headers: await headers() });
+interface WorkoutPlanPageProps {
+  params: Promise<{ id: string }>;
+}
 
-  if (plan.status !== 200) {
-    return <p>Plano não encontrado</p>;
+const WorkoutPlanPage = async ({ params }: WorkoutPlanPageProps) => {
+  const { id: workoutPlanId } = await params;
+  await requireOnboardedUser();
+  const workoutPlanResponse = await getWorkoutPlan(workoutPlanId);
+
+  if (workoutPlanResponse.status !== 200) {
+    notFound();
   }
 
+  const { name, workoutDays } = workoutPlanResponse.data;
+  const sortedWorkoutDays = [...workoutDays].sort(
+    (first, second) =>
+      WEEK_DAY_ORDER.indexOf(first.weekDay) -
+      WEEK_DAY_ORDER.indexOf(second.weekDay),
+  );
+
   return (
-    <>
-      <h1 className="text-2xl font-bold">{plan.data.name}</h1>
-      <div className="space-y-2">
-        {plan.data.workoutDays.map((day) => (
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col pb-32">
+      <section className="relative flex h-[296px] flex-col justify-between overflow-hidden rounded-b-[20px] bg-foreground px-5 pt-5 pb-10 text-background">
+        <Image
+          src="/workout-plan-banner.png"
+          alt=""
+          fill
+          priority
+          sizes="(max-width: 448px) 100vw, 448px"
+          className="object-cover"
+        />
+        <div className="absolute inset-0 bg-linear-[238deg] from-transparent to-foreground/80" />
+        <BrandWordmark className="relative" />
+        <div className="relative flex flex-col items-start gap-3">
+          <Badge className="gap-1 rounded-full px-2.5 py-[5px] text-xs leading-none font-semibold uppercase">
+            <Goal className="size-4" />
+            {name}
+          </Badge>
+          <h1 className="text-2xl leading-[1.05] font-semibold">
+            Plano de Treino
+          </h1>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3 p-5">
+        {sortedWorkoutDays.map((workoutDay) => (
           <WorkoutDayCard
-            key={day.id}
-            workoutPlanId={planId}
-            id={day.id}
-            name={day.name}
-            weekDay={day.weekDay}
-            isRest={day.isRest}
-            estimatedDurationInSeconds={day.estimatedDurationInSeconds}
-            exercisesCount={day.exercisesCount}
+            key={workoutDay.id}
+            href={
+              workoutDay.isRest
+                ? undefined
+                : `/workout-plans/${workoutPlanId}/days/${workoutDay.id}`
+            }
+            name={workoutDay.name}
+            weekDay={workoutDay.weekDay}
+            isRest={workoutDay.isRest}
+            estimatedDurationInSeconds={workoutDay.estimatedDurationInSeconds}
+            exercisesCount={workoutDay.exercisesCount}
+            coverImageUrl={workoutDay.coverImageUrl}
           />
         ))}
-      </div>
-    </>
-  );
-}
+      </section>
 
-export default function WorkoutPlanPage({ params }: { params: Promise<{ id: string }> }) {
-  return (
-    <main className="mx-auto max-w-md space-y-4 px-4 pb-24 pt-8">
-      <Suspense fallback={null}>
-        <PlanData params={params} />
-      </Suspense>
+      <BottomNav activeItem="calendar" />
     </main>
   );
-}
+};
+
+export default WorkoutPlanPage;
