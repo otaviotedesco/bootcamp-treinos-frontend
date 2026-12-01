@@ -1,24 +1,40 @@
 "use server";
 
+import dayjs from "dayjs";
 import { revalidatePath } from "next/cache";
-import { startWorkoutSession, completeWorkoutSession } from "@/app/_lib/api/fetch-generated";
 
-export async function startWorkoutAction(workoutPlanId: string, workoutDayId: string) {
-  const res = await startWorkoutSession(workoutPlanId, workoutDayId);
-  if (res.status === 201) {
-    revalidatePath(`/workout-plans/${workoutPlanId}/days/${workoutDayId}`);
-  }
+import {
+  completeWorkoutSession,
+  startWorkoutSession,
+} from "@/app/_lib/api/fetch-generated";
+
+interface CompleteWorkoutActionInput {
+  workoutPlanId: string;
+  workoutDayId: string;
+  sessionId: string;
 }
 
-export async function completeWorkoutAction(
+const revalidateWorkoutPages = (workoutPlanId: string, workoutDayId: string) => {
+  revalidatePath(`/workout-plans/${workoutPlanId}/days/${workoutDayId}`);
+  revalidatePath("/");
+  revalidatePath("/stats");
+};
+
+export const startWorkoutAction = async (
   workoutPlanId: string,
   workoutDayId: string,
-  sessionId: string,
-) {
-  const res = await completeWorkoutSession(workoutPlanId, workoutDayId, sessionId, {
-    completedAt: new Date().toISOString(),
+) => {
+  await startWorkoutSession(workoutPlanId, workoutDayId);
+  revalidateWorkoutPages(workoutPlanId, workoutDayId);
+};
+
+export const completeWorkoutAction = async ({
+  workoutPlanId,
+  workoutDayId,
+  sessionId,
+}: CompleteWorkoutActionInput) => {
+  await completeWorkoutSession(workoutPlanId, workoutDayId, sessionId, {
+    completedAt: dayjs().toISOString(),
   });
-  if (res.status === 200) {
-    revalidatePath(`/workout-plans/${workoutPlanId}/days/${workoutDayId}`);
-  }
-}
+  revalidateWorkoutPages(workoutPlanId, workoutDayId);
+};

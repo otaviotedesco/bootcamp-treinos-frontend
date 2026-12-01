@@ -1,72 +1,108 @@
-import { headers } from "next/headers";
-import { connection } from "next/server";
-import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { notFound } from "next/navigation";
 
+import { BottomNav } from "@/app/_components/bottom-nav";
+import { WorkoutDayCard } from "@/app/_components/workout-day-card";
 import { getWorkoutDay } from "@/app/_lib/api/fetch-generated";
-import { authClient } from "@/app/_lib/auth-client";
-import { completeWorkoutAction, startWorkoutAction } from "./_actions";
+import { requireOnboardedUser } from "@/app/_lib/require-onboarded-user";
+import { WEEK_DAY_LABELS } from "@/app/_lib/week-days";
+import { Button } from "@/components/ui/button";
+
 import { BackButton } from "./_components/back-button";
-import { StartWorkoutButton } from "./_components/start-workout-button";
 import { CompleteWorkoutButton } from "./_components/complete-workout-button";
+import { ExerciseCard } from "./_components/exercise-card";
+import { StartWorkoutButton } from "./_components/start-workout-button";
 
-async function DayData({ params }: { params: Promise<{ id: string; dayId: string }> }) {
+interface WorkoutDayPageProps {
+  params: Promise<{ id: string; dayId: string }>;
+}
+
+const WorkoutDayPage = async ({ params }: WorkoutDayPageProps) => {
   const { id: workoutPlanId, dayId: workoutDayId } = await params;
-  await connection();
-  const [dayData, session] = await Promise.all([
-    getWorkoutDay(workoutPlanId, workoutDayId, { headers: await headers() }),
-    authClient.getSession({ fetchOptions: { headers: await headers() } }),
-  ]);
+  const { homeData } = await requireOnboardedUser();
+  const workoutDayResponse = await getWorkoutDay(workoutPlanId, workoutDayId);
 
-  if (!session?.data?.user || dayData.status !== 200) {
-    redirect("/auth");
+  if (workoutDayResponse.status !== 200) {
+    notFound();
   }
 
-  const { name, weekDay, estimatedDurationInSeconds, exercises, sessions } = dayData.data;
-  const inProgress = sessions.find((s) => s.startedAt && !s.completedAt);
-  const done = sessions.find((s) => s.completedAt);
+  const {
+    name,
+    weekDay,
+    isRest,
+    estimatedDurationInSeconds,
+    coverImageUrl,
+    exercises,
+    sessions,
+  } = workoutDayResponse.data;
+  const inProgressSession = sessions.find(
+    (session) => session.startedAt && !session.completedAt,
+  );
+  const hasCompletedSession = sessions.some((session) => !!session.completedAt);
+  const hasStarted = !!inProgressSession || hasCompletedSession;
+  const isToday = homeData.todayWorkoutDay?.id === workoutDayId;
+  const sortedExercises = [...exercises].sort(
+    (first, second) => first.order - second.order,
+  );
 
   return (
-    <>
-      <div className="flex items-center justify-between">
+    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col gap-5 p-5 pb-32">
+      <header className="flex items-center justify-between">
         <BackButton />
-        <h1 className="font-bold">{name}</h1>
-        <span className="text-sm text-muted-foreground">{weekDay}</span>
-      </div>
-      <p className="text-muted-foreground">{Math.round(estimatedDurationInSeconds / 60)} min</p>
+        <h1 className="text-lg leading-[1.4] font-semibold">
+          {isToday ? "Treino de Hoje" : WEEK_DAY_LABELS[weekDay]}
+        </h1>
+        <div className="size-9" />
+      </header>
 
-      <div className="space-y-3">
-        {exercises.map((exercise) => (
-          <div key={exercise.id} className="rounded-xl border border-border p-3">
-            <p className="font-semibold">{exercise.name}</p>
-            <p className="text-sm text-muted-foreground">
-              {exercise.sets} x {exercise.reps}
-            </p>
-          </div>
+      <WorkoutDayCard
+        name={name}
+        weekDay={weekDay}
+        isRest={isRest}
+        estimatedDurationInSeconds={estimatedDurationInSeconds}
+        exercisesCount={exercises.length}
+        coverImageUrl={coverImageUrl}
+        action={
+          !hasStarted && !isRest ? (
+            <StartWorkoutButton
+              workoutPlanId={workoutPlanId}
+              workoutDayId={workoutDayId}
+            />
+          ) : undefined
+        }
+      />
+
+      <div className="flex flex-col gap-5">
+        {sortedExercises.map((exercise) => (
+          <ExerciseCard
+            key={exercise.id}
+            name={exercise.name}
+            sets={exercise.sets}
+            reps={exercise.reps}
+            restTimeInSeconds={exercise.restTimeInSeconds}
+          />
         ))}
       </div>
 
-      {inProgress ? (
+      {inProgressSession && (
         <CompleteWorkoutButton
           workoutPlanId={workoutPlanId}
           workoutDayId={workoutDayId}
-          sessionId={inProgress.id}
+          sessionId={inProgressSession.id}
         />
-      ) : done ? (
-        <span className="text-sm text-muted-foreground">Concluído</span>
-      ) : (
-        <StartWorkoutButton workoutPlanId={workoutPlanId} workoutDayId={workoutDayId} />
       )}
-    </>
-  );
-}
+      {!inProgressSession && hasCompletedSession && (
+        <Button
+          variant="ghost"
+          disabled
+          className="h-auto w-full rounded-full py-3 text-sm font-semibold"
+        >
+          Concluído
+        </Button>
+      )}
 
-export default function WorkoutDayPage({ params }: { params: Promise<{ id: string; dayId: string }> }) {
-  return (
-    <main className="mx-auto max-w-md space-y-4 px-4 pb-24 pt-8">
-      <Suspense fallback={null}>
-        <DayData params={params} />
-      </Suspense>
+      <BottomNav activeItem="calendar" />
     </main>
   );
-}
+};
+
+export default WorkoutDayPage;
