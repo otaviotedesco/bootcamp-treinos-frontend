@@ -491,6 +491,48 @@ export type GetUserTrainData500 = {
   code: string;
 };
 
+export type ChatWithPersonalTrainerBodyMessagesItemRole =
+  (typeof ChatWithPersonalTrainerBodyMessagesItemRole)[keyof typeof ChatWithPersonalTrainerBodyMessagesItemRole];
+
+export const ChatWithPersonalTrainerBodyMessagesItemRole = {
+  system: "system",
+  user: "user",
+  assistant: "assistant",
+} as const;
+
+export type ChatWithPersonalTrainerBodyMessagesItemPartsItem = {
+  /** @minLength 1 */
+  type: string;
+  [key: string]: unknown;
+};
+
+export type ChatWithPersonalTrainerBodyMessagesItem = {
+  /** @minLength 1 */
+  id: string;
+  role: ChatWithPersonalTrainerBodyMessagesItemRole;
+  parts: ChatWithPersonalTrainerBodyMessagesItemPartsItem[];
+};
+
+export type ChatWithPersonalTrainerBody = {
+  /** @minItems 1 */
+  messages: ChatWithPersonalTrainerBodyMessagesItem[];
+};
+
+export type ChatWithPersonalTrainer400 = {
+  error: string;
+  code: string;
+};
+
+export type ChatWithPersonalTrainer401 = {
+  error: string;
+  code: string;
+};
+
+export type ChatWithPersonalTrainer500 = {
+  error: string;
+  code: string;
+};
+
 export type Get200 = {
   message: string;
 };
@@ -966,6 +1008,53 @@ export const getUserTrainData = async (
     ...options,
     method: "GET",
   });
+};
+
+/**
+ * @summary Chat with the virtual personal trainer
+ */
+export type chatWithPersonalTrainerResponse400 = {
+  data: ChatWithPersonalTrainer400;
+  status: 400;
+};
+
+export type chatWithPersonalTrainerResponse401 = {
+  data: ChatWithPersonalTrainer401;
+  status: 401;
+};
+
+export type chatWithPersonalTrainerResponse500 = {
+  data: ChatWithPersonalTrainer500;
+  status: 500;
+};
+export type chatWithPersonalTrainerResponseError = (
+  | chatWithPersonalTrainerResponse400
+  | chatWithPersonalTrainerResponse401
+  | chatWithPersonalTrainerResponse500
+) & {
+  headers: Headers;
+};
+
+export type chatWithPersonalTrainerResponse =
+  chatWithPersonalTrainerResponseError;
+
+export const getChatWithPersonalTrainerUrl = () => {
+  return `/ai/`;
+};
+
+export const chatWithPersonalTrainer = async (
+  chatWithPersonalTrainerBody: ChatWithPersonalTrainerBody,
+  options?: RequestInit,
+): Promise<chatWithPersonalTrainerResponse> => {
+  return customFetch<chatWithPersonalTrainerResponse>(
+    getChatWithPersonalTrainerUrl(),
+    {
+      ...options,
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...options?.headers },
+      body: JSON.stringify(chatWithPersonalTrainerBody),
+    },
+  );
 };
 
 /**
