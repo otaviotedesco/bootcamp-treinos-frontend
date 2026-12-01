@@ -1,20 +1,24 @@
 "use client";
 
 import { Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useQueryState } from "nuqs";
+import { parseAsBoolean, parseAsString, useQueryStates } from "nuqs";
 
-export function ChatOpenButton() {
-  const [chatOpen, setChatOpen] = useQueryState("chatOpen");
+import { Button } from "@/components/ui/button";
+
+export const ChatOpenButton = () => {
+  const [, setChatState] = useQueryStates({
+    chatOpen: parseAsBoolean,
+    initialMessage: parseAsString,
+  });
 
   return (
     <Button
-      variant="ghost"
-      size="sm"
-      aria-label="Abrir chat FIT.AI"
-      onClick={() => setChatOpen("true")}
+      size="icon"
+      aria-label="Abrir Coach AI"
+      className="size-14 rounded-full [&_svg:not([class*='size-'])]:size-6"
+      onClick={() => setChatState({ chatOpen: true, initialMessage: null })}
     >
-      <Sparkles className="h-4 w-4" />
+      <Sparkles />
     </Button>
   );
-}
+};

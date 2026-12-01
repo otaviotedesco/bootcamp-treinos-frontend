@@ -1,44 +1,48 @@
 import dayjs from "dayjs";
 
-interface ConsistencyDay {
-  workoutDayCompleted: boolean;
-  workoutDayStarted: boolean;
-}
+import {
+  type ConsistencyByDay,
+  getConsistencyStatus,
+} from "@/app/_lib/consistency";
+import { cn } from "@/lib/utils";
 
-interface ConsistencyData {
-  [date: string]: ConsistencyDay;
-}
+const WEEK_DAY_INITIALS = ["S", "T", "Q", "Q", "S", "S", "D"];
 
 interface ConsistencyTrackerProps {
-  consistencyByDay: ConsistencyData;
+  consistencyByDay: ConsistencyByDay;
 }
 
-export function ConsistencyTracker({ consistencyByDay }: ConsistencyTrackerProps) {
-  const start = dayjs().startOf("week").subtract(1, "week").subtract(1, "week");
-  const days = Array.from({ length: 21 }, (_, i) => dayjs().startOf("day").subtract(i, "day").format("YYYY-MM-DD"));
+export const ConsistencyTracker = ({
+  consistencyByDay,
+}: ConsistencyTrackerProps) => {
+  const today = dayjs();
+  const todayKey = today.format("YYYY-MM-DD");
+  const monday = today.subtract((today.day() + 6) % 7, "day");
 
   return (
-    <section aria-label="Consistência semanal" className="w-full">
-      <p className="mb-2 text-sm font-medium text-muted-foreground">Consistência semanal</p>
-      <div className="flex gap-1 overflow-x-auto">
-        {days.map((date) => {
-          const today = new Date().toISOString().slice(0, 10);
-          const data = consistencyByDay[date];
-          const completed = data?.workoutDayCompleted === true;
-          const started = data?.workoutDayStarted === true;
-          let color = "bg-foreground";
-          if (completed) color = "bg-primary";
-          else if (started) color = "bg-primary/40";
-          else if (date > today) color = "bg-muted";
-          return (
+    <div className="flex flex-1 items-center justify-between rounded-xl border border-border p-5">
+      {WEEK_DAY_INITIALS.map((initial, index) => {
+        const date = monday.add(index, "day").format("YYYY-MM-DD");
+        const status = getConsistencyStatus(consistencyByDay, date, todayKey);
+        const isToday = date === todayKey;
+
+        return (
+          <div key={date} className="flex flex-col items-center gap-1.5">
             <div
-              key={date}
               title={date}
-              className={`h-8 w-8 shrink-0 rounded ${color}`}
+              className={cn(
+                "size-5 rounded-md border border-border",
+                status === "completed" && "border-primary bg-primary",
+                status === "started" && "border-primary-soft bg-primary-soft",
+                isToday && status === "none" && "border-[1.6px] border-primary",
+              )}
             />
-          );
-        })}
-      </div>
-    </section>
+            <span className="text-xs leading-[1.4] text-muted-foreground">
+              {initial}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
-}
+};
