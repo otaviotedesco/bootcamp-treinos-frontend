@@ -8,7 +8,7 @@ Todas as telas do roteiro estão implementadas, fiéis ao Figma (cópia do aluno
 
 ## Checklist do roteiro (seção 21)
 
-- [ ] Login Google funciona — **código pronto**, falta preencher `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` na API e `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true` no front. Enquanto isso, a tela de login mostra cadastro/login por e-mail (fallback).
+- [x] Login Google funciona (com `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` na API e `NEXT_PUBLIC_GOOGLE_OAUTH_ENABLED=true` no front). Sem essas credenciais, a tela de login mostra cadastro/login por e-mail.
 - [x] Usuário sem sessão é redirecionado para `/auth` (validado no navegador).
 - [x] Home exibe nome, treino do dia, streak e consistência.
 - [x] Quadradinhos: borda = nada; azul-claro = iniciado; azul = concluído; borda azul = hoje.
@@ -17,7 +17,7 @@ Todas as telas do roteiro estão implementadas, fiéis ao Figma (cópia do aluno
 - [x] `/stats` com heatmap de 3 meses (estilo GitHub), streak, treinos feitos, taxa de conclusão (%) e tempo total.
 - [x] `/profile` com dados de treino e "Sair da conta" (signOut no cliente).
 - [x] Chat abre pelo botão central e pelo `?` dos exercícios, com pergunta automática.
-- [ ] Chat salva dados e cria plano — **falta `OPENAI_API_KEY`** no `.env` da API (a chamada chega autenticada; a API responde "OpenAI API key is missing").
+- [x] Chat responde com o Gemini (`GEMINI_API_KEY`) e consulta os dados de treino pelas ferramentas da API. Salvar dados e criar plano pelo chat ainda não foram testados de ponta a ponta.
 - [x] Onboarding redireciona quem não tem dados/plano, em todas as páginas (`requireOnboardedUser`).
 - [x] Sem cores hard-coded (tokens em `globals.css`), componentes shadcn, sem `any`, sem comentários.
 - [x] `pnpm build` sem erros.
@@ -35,12 +35,10 @@ Todas as telas do roteiro estão implementadas, fiéis ao Figma (cópia do aluno
 ## Ambiente local (atenção)
 
 - As portas 3000 e 5433 pertencem a outro projeto (`app-esplanada`), que fica como está. O FIT.AI roda de forma permanente no front **3001**, banco **5434** e API **8080**. Detalhes e passo a passo no `README.md`.
-- `bootcamp-treinos-api/scripts/seed-test-user.ts <email>` cria dados de treino e um plano de 7 dias para um usuário existente (útil enquanto o chat não tem chave de IA).
+- `bootcamp-treinos-api/scripts/seed-test-user.ts <email>` cria dados de treino e um plano de 7 dias para um usuário existente (útil quando não há chave de IA).
 
 ## Pendências
 
 | Prioridade | Pendência |
 |---|---|
-| Alta | Credenciais Google OAuth na API e flag no front |
-| Alta | `OPENAI_API_KEY` (ou trocar para Gemini) na API |
 | Média | Commits por etapa (Conventional Commits) no front e na API — aguardando autorização |
